@@ -7,8 +7,21 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = "PhaseA2C-Windows"
+SUPPLEMENT = "PhaseA2C-Windows-Feedback-Supplement"
+FEEDBACK_FILES = (
+    "Orchestrator/estun_phase_a2c_handle.py",
+    "Orchestrator/a2c_feedback.py",
+    "Orchestrator/estun_pose_socket_test.py",
+    "Orchestrator/omnihand_readonly_test.py",
+    "doc/phase_a2c_data_collection.md",
+    "doc/estun_pose_socket_test.md",
+    "doc/controller_exports/PhaseA2C-HandleOnly-ParallelFeedback.crp",
+    "doc/controller_exports/Estun-Pose-Joint-Socket-Test.crp",
+    "doc/controller_exports/Estun-Pose-Joint-Socket-Test-Wait19ms.crp",
+)
 FILES = (
     "Orchestrator/estun_phase_a2c_handle.py",
+    "Orchestrator/a2c_feedback.py",
     "Orchestrator/estun_handle_cup_sm.py",
     "Orchestrator/handle_cup_detector.py",
     "Orchestrator/rot_math.py",
@@ -32,8 +45,15 @@ SKILL = ROOT / ".claude/skills/estun-omnihand-robotics"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "reference" / f"{BUNDLE}.zip")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--feedback-supplement", action="store_true",
+                        help="Build an overlay for the existing HandOnly Windows bundle")
     args = parser.parse_args()
+    if args.feedback_supplement:
+        sources = {name: ROOT / name for name in FEEDBACK_FILES}
+        sources["README-Feedback.md"] = ROOT / "packaging/phase_a2c_windows/README-Feedback.md"
+        write_bundle(parser, args.output or ROOT / "reference" / f"{SUPPLEMENT}.zip", sources)
+        return
     sources = {name: ROOT / name for name in FILES}
     for package in ("Orchestrator", "Estun", "EyeToHand", "RealSense_R", "Omnihand"):
         name = f"{package}/__init__.py"
@@ -45,16 +65,20 @@ def main():
         for path in sorted(SKILL.glob(pattern)):
             sources[path.relative_to(ROOT).as_posix()] = path
     required_skill = (SKILL / "SKILL.md").relative_to(ROOT).as_posix()
-    missing = [name for name, path in sources.items() if not path.is_file()]
     if required_skill not in sources:
-        missing.append(required_skill)
+        parser.error("Missing bundle input: " + required_skill)
+    write_bundle(parser, args.output or ROOT / "reference" / f"{BUNDLE}.zip", sources)
+
+
+def write_bundle(parser, output, sources):
+    missing = [name for name, path in sources.items() if not path.is_file()]
     if missing:
         parser.error("Missing bundle inputs: " + ", ".join(missing))
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with ZipFile(args.output, "x", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with ZipFile(output, "x", compression=ZIP_DEFLATED, compresslevel=6) as archive:
         for name, path in sources.items():
             archive.write(path, f"{BUNDLE}/{name}")
-    print(args.output.resolve())
+    print(output.resolve())
 
 
 if __name__ == "__main__":

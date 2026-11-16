@@ -24,7 +24,7 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def derive(project, sub_export, with_joints=False):
+def derive(project, sub_export, with_joints=False, wait_ms=250):
     main = main_task(project)
     original = container(main, "widgets")["children"]
     connect, on_connect_failure, read, encode, send = original[:5]
@@ -74,7 +74,7 @@ def derive(project, sub_export, with_joints=False):
                 result.extend((capture_joint, format_joint, transmit_joint))
             if sequence < SAMPLE_COUNT:
                 pause = clone(wait)
-                pause["data"]["value"]["time"] = 250
+                pause["data"]["value"]["time"] = wait_ms
                 result.append(pause)
         result.append(clone(close))
         return result
@@ -117,7 +117,8 @@ def derive(project, sub_export, with_joints=False):
     # in this program too. Both paths use the same project scratch point.
     populate(sub, [])
     project["children"] = [main, sub]
-    project["label"] = JOINT_NAME if with_joints else NAME
+    name = JOINT_NAME if with_joints else NAME
+    project["label"] = name if wait_ms == 250 else f"{name}-Wait{wait_ms}ms"
     project["mark"] = int(time.time() * 1000)
     return project
 
@@ -128,11 +129,15 @@ def main():
                         help="Controller export containing an empty subroutine task")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--with-joints", action="store_true", help="Include APOS candidate widgets")
+    parser.add_argument("--wait-ms", type=int, default=250, help="Controller wait between sample groups")
     args = parser.parse_args()
+    if args.wait_ms <= 0:
+        parser.error("--wait-ms must be positive")
     sub_path = args.sub_template or next((ROOT / "reference").rglob(SUB_EXPORT), None)
     if sub_path is None:
         parser.error("Provide --sub-template with a controller-exported subroutine")
-    project = derive(load(OUTPUT / "PhaseA2D-KeyboardGate.crp"), load(sub_path), args.with_joints)
+    project = derive(load(OUTPUT / "PhaseA2D-KeyboardGate.crp"), load(sub_path),
+                     args.with_joints, args.wait_ms)
     output = args.output or OUTPUT / f"{project['label']}.crp"
     output.write_text(json.dumps(project, ensure_ascii=False, separators=(",", ":")) + "\n",
                       encoding="utf-8", newline="\n")
