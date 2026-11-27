@@ -41,6 +41,8 @@
 
 ## HandOnly 部分采集
 
+官方 9000 WebSocket API 的位姿查询测速及本地收发时间戳方法见 [ESTUN API 查询测速](estun_api_query_benchmark.md)。2026-11-27 静止工况下，关节与 TCP 连续查询约 93.9 组/秒；20 ms 目标周期实测约 48.1 组/秒。运动负载下的表现待复测。
+
 在 Windows 启动时追加 `--capture-feedback`：
 
 ```powershell

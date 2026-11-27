@@ -92,6 +92,22 @@ python EyeToHand/hand_in_cup.py --calibrate-roi
 
 ## 快速开始
 
+### ESTUN Python SDK
+
+`estun_sdk/` 是项目内独立的 Codroid WebSocket 客户端，依赖 `websocket-client`。从项目根目录运行以下代码，连接控制器的 9000 端口读取位姿。
+
+```python
+from estun_sdk import CodroidClient
+
+with CodroidClient("192.168.101.100") as robot:
+    joints_deg = robot.joint_position()  # J1 到 J6
+    tcp_xyzabc = robot.tcp_pose()        # XYZ 为 mm，ABC 为度
+```
+
+用 `read_joints()` 和 `read_tcp()` 获取原始回复、本地收发时间、控制器时间字段及请求耗时。两次查询各有自己的时间戳。每个采集线程使用独立连接。
+
+后续迁移 RPL 时，可用这两个接口替换 8810 位姿采集，并从 `request(action, data, request_type=...)` 接入手册中的其他指令。运动编排和 8080 应用握手仍由现有流程负责。根目录执行 `python -m Orchestrator.estun_api_query_benchmark` 可复测查询速度。详见 [ESTUN API 查询测速](doc/estun_api_query_benchmark.md)。
+
 ### 主入口: 双相机全流程
 
 ```bash
